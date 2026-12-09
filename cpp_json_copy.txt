@@ -358,7 +358,7 @@
 		"body": [
 			"ll ng = $1;//条件を満たさない値",
 			"ll ok = $2;//条件を満たす値",
-			"auto f = [](ll mid)->bool{",
+			"auto f = [&](ll mid)->bool {",
 			" ",
 			"};",
 			"while(abs(ok-ng) > 1){",
