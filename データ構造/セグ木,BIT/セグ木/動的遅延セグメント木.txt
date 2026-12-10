@@ -1,0 +1,196 @@
+
+template<class S, auto op, auto e, class F, auto mapping, auto composition, auto id, auto init = nullptr>
+struct DynamicLazySegmentTree {
+private:
+  using Tag = std::optional<F>;
+  struct Node {
+    S v;
+    Tag lz;
+    int ch[2] = {-1, -1};
+    explicit Node(S x) : v(std::move(x)) {}
+  };
+  ll n;
+  int root = -1;
+  std::vector<Node> pool;
+
+  static S initial(ll l, ll r) {
+    if constexpr (std::is_same_v<decltype(init), std::nullptr_t>) return e();
+    else return init(l,r);
+  }
+  int make(S x) {
+    pool.emplace_back(std::move(x));
+    return (int)pool.size()-1;
+  }
+  S value(int t, ll l, ll r) const {
+    return t == -1 ? initial(l,r) : pool[t].v;
+  }
+  S evaluated(int t, ll l, ll r, const Tag& f) const {
+    S x = value(t,l,r);
+    return f ? mapping(*f,x) : x;
+  }
+  Tag descend(int t, const Tag& f) const {
+    if(t == -1 || !pool[t].lz) return f;
+    return f ? Tag(composition(*f,*pool[t].lz)) : pool[t].lz;
+  }
+  int apply_node(int t, ll l, ll r, const F& f) {
+    if(t == -1) t = make(initial(l,r));
+    pool[t].v = mapping(f,pool[t].v);
+    if(r-l > 1) pool[t].lz = pool[t].lz ? composition(f,*pool[t].lz) : f;
+    return t;
+  }
+  void push(int t, ll l, ll m, ll r) {
+    if(!pool[t].lz) return;
+    F f = *pool[t].lz;
+    int a = apply_node(pool[t].ch[0],l,m,f);
+    int b = apply_node(pool[t].ch[1],m,r,f);
+    pool[t].ch[0] = a; pool[t].ch[1] = b;
+    pool[t].lz.reset();
+  }
+  void pull(int t, ll l, ll m, ll r) {
+    pool[t].v = op(value(pool[t].ch[0],l,m),value(pool[t].ch[1],m,r));
+  }
+  int set_impl(int t, ll l, ll r, ll p, S x) {
+    if(r-l == 1) {
+      if(t == -1) return make(std::move(x));
+      pool[t].v = std::move(x);
+      return t;
+    }
+    if(t == -1) t = make(initial(l,r));
+    ll m = l+(r-l)/2;
+    push(t,l,m,r);
+    int d = p >= m;
+    int c = set_impl(pool[t].ch[d],d?m:l,d?r:m,p,std::move(x));
+    pool[t].ch[d] = c;
+    pull(t,l,m,r);
+    return t;
+  }
+  int apply_impl(int t, ll l, ll r, ll a, ll b, const F& f) {
+    if(r <= a || b <= l) return t;
+    if(a <= l && r <= b) return apply_node(t,l,r,f);
+    if(t == -1) t = make(initial(l,r));
+    ll m = l+(r-l)/2;
+    push(t,l,m,r);
+    if(a < m) {
+      int c = apply_impl(pool[t].ch[0],l,m,a,b,f);
+      pool[t].ch[0] = c;
+    }
+    if(m < b) {
+      int c = apply_impl(pool[t].ch[1],m,r,a,b,f);
+      pool[t].ch[1] = c;
+    }
+    pull(t,l,m,r);
+    return t;
+  }
+  S prod_impl(int t, ll l, ll r, ll a, ll b, const Tag& f) const {
+    if(r <= a || b <= l) return e();
+    if(a <= l && r <= b) return evaluated(t,l,r,f);
+    if(t == -1) return evaluated(t,std::max(l,a),std::min(r,b),f);
+    ll m = l+(r-l)/2;
+    Tag g = descend(t,f);
+    if(b <= m) return prod_impl(pool[t].ch[0],l,m,a,b,g);
+    if(m <= a) return prod_impl(pool[t].ch[1],m,r,a,b,g);
+    return op(prod_impl(pool[t].ch[0],l,m,a,b,g),
+              prod_impl(pool[t].ch[1],m,r,a,b,g));
+  }
+  int build(const std::vector<S>& v, ll l, ll r) {
+    if(r-l == 1) return make(v[l]);
+    ll m = l+(r-l)/2;
+    int a = build(v,l,m), b = build(v,m,r);
+    int t = make(op(pool[a].v,pool[b].v));
+    pool[t].ch[0] = a; pool[t].ch[1] = b;
+    return t;
+  }
+  template<bool Right, class G>
+  ll search(int t, ll l, ll r, ll p, S& sm, G& g, const Tag& f) const {
+    if(Right ? r <= p : p <= l) return -1;
+    if(Right ? p <= l : r <= p) {
+      S x = evaluated(t,l,r,f);
+      S nxt = Right ? op(sm,x) : op(x,sm);
+      if(g(nxt)) {
+        sm = std::move(nxt);
+        return -1;
+      }
+      if(r-l == 1) return Right ? l : r;
+    }
+    ll m = l+(r-l)/2;
+    Tag h = descend(t,f);
+    int a = t == -1 ? -1 : pool[t].ch[0];
+    int b = t == -1 ? -1 : pool[t].ch[1];
+    if constexpr (Right) {
+      ll res = search<Right>(a,l,m,p,sm,g,h);
+      return res != -1 ? res : search<Right>(b,m,r,p,sm,g,h);
+    } else {
+      ll res = search<Right>(b,m,r,p,sm,g,h);
+      return res != -1 ? res : search<Right>(a,l,m,p,sm,g,h);
+    }
+  }
+
+public:
+  DynamicLazySegmentTree() : DynamicLazySegmentTree(0LL) {}
+  explicit DynamicLazySegmentTree(ll n) : n(n) { assert(n >= 0); }
+  explicit DynamicLazySegmentTree(const std::vector<S>& v) : n((ll)v.size()) {
+    if(n) {
+      pool.reserve(v.size()*2-1);
+      root = build(v,0,n);
+    }
+  }
+  ll size() const { return n; }
+  void reserve(size_t cap) { pool.reserve(cap); }
+  void set(ll p, S x) {
+    assert(0 <= p && p < n);
+    root = set_impl(root,0,n,p,std::move(x));
+  }
+  S get(ll p) const {
+    return p < 0 || n <= p ? e() : prod(p,p+1);
+  }
+  void apply(ll p, F f) {
+    assert(0 <= p && p < n);
+    apply(p,p+1,f);
+  }
+  void apply(ll l, ll r, F f) {
+    l = std::max(0LL,l);
+    r = std::min(n,r);
+    if(l < r) root = apply_impl(root,0,n,l,r,f);
+  }
+  S prod(ll l, ll r) const {
+    l = std::max(0LL,l);
+    r = std::min(n,r);
+    return l < r ? prod_impl(root,0,n,l,r,std::nullopt) : e();
+  }
+  S all_prod() const {
+    return n ? value(root,0,n) : e();
+  }
+  template<bool (*g)(S)>
+  ll max_right(ll l) const { return max_right(l,g); }
+  template<class G>
+  ll max_right(ll l, G g) const {
+    assert(g(e()));
+    l = std::clamp(l,0LL,n);
+    if(l == n) return n;
+    S sm = e();
+    ll res = search<true>(root,0,n,l,sm,g,std::nullopt);
+    return res == -1 ? n : res;
+  }
+  template<bool (*g)(S)>
+  ll min_left(ll r) const { return min_left(r,g); }
+  template<class G>
+  ll min_left(ll r, G g) const {
+    assert(g(e()));
+    r = std::clamp(r,0LL,n);
+    if(r == 0) return 0;
+    S sm = e();
+    ll res = search<false>(root,0,n,r,sm,g,std::nullopt);
+    return res == -1 ? 0 : res;
+  }
+};
+/*
+initについて
+auto init = [](ll l, ll r) -> S {
+  // 区間 [l,r) の初期状態を返す
+};
+
+区間加算区間和なら値と長さを持つのでこんな感じ
+auto init = [](ll l, ll r) -> S {
+  return {0,r-l};
+};
+*/

@@ -1,124 +1,127 @@
-// verify https://atcoder.jp/contests/awc0207/submissions/81064565
+// verify https://atcoder.jp/contests/awc0207/submissions/81394458
 template<class S, auto op, auto e>
 struct DynamicSegmentTree {
 private:
   struct Node {
     S v;
-    std::unique_ptr<Node> left, right;
+    int ch[2] = {0,0};
     explicit Node(S x) : v(std::move(x)) {}
   };
   ll n;
-  std::unique_ptr<Node> root;
+  int root = 0;
+  std::vector<Node> pool;
 
-  static S value(const Node* t) {
-    return t ? t->v : e();
+  int make(S x) {
+    pool.emplace_back(std::move(x));
+    return (int)pool.size()-1;
   }
-  static void set(std::unique_ptr<Node>& t, ll l, ll r, ll p, S x) {
-    if (!t) t = std::make_unique<Node>(e());
-    if (r - l == 1) {
-      t->v = std::move(x);
-      return;
+  int set_impl(int t, ll l, ll r, ll p, S x) {
+    if(r-l == 1) {
+      if(!t) return make(std::move(x));
+      pool[t].v = std::move(x);
+      return t;
     }
-    ll m = l + (r - l) / 2;
-    if (p < m) set(t->left, l, m, p, std::move(x));
-    else set(t->right, m, r, p, std::move(x));
-    t->v = op(value(t->left.get()), value(t->right.get()));
-  }
-  static S prod(const Node* t, ll l, ll r, ll a, ll b) {
-    if (!t || r <= a || b <= l) return e();
-    if (a <= l && r <= b) return t->v;
-    ll m = l + (r - l) / 2;
-    return op(prod(t->left.get(), l, m, a, b),
-              prod(t->right.get(), m, r, a, b));
-  }
-  static std::unique_ptr<Node> build(const std::vector<S>& v, ll l, ll r) {
-    if (l == r) return nullptr;
-    if (r - l == 1) return std::make_unique<Node>(v[l]);
-    ll m = l + (r - l) / 2;
-    auto a = build(v, l, m);
-    auto b = build(v, m, r);
-    auto t = std::make_unique<Node>(op(value(a.get()), value(b.get())));
-    t->left = std::move(a);
-    t->right = std::move(b);
+    if(!t) t = make(e());
+    ll m = l+(r-l)/2;
+    int d = p >= m;
+    int c = set_impl(pool[t].ch[d],d?m:l,d?r:m,p,std::move(x));
+    pool[t].ch[d] = c;
+    pool[t].v = op(pool[pool[t].ch[0]].v,pool[pool[t].ch[1]].v);
     return t;
   }
-  template<class F>
-  static ll max_right(const Node* t, ll l, ll r, ll a, S& sm, F& f) {
-    if (!t || r <= a) return -1;
-    if (a <= l) {
-      S nxt = op(sm, t->v);
-      if (f(nxt)) {
-        sm = std::move(nxt);
-        return -1;
-      }
-      if (r - l == 1) return l;
-    }
-    ll m = l + (r - l) / 2;
-    ll res = max_right(t->left.get(), l, m, a, sm, f);
-    if (res != -1) return res;
-    return max_right(t->right.get(), m, r, a, sm, f);
+  S prod_impl(int t, ll l, ll r, ll a, ll b) const {
+    if(!t) return e();
+    if(a <= l && r <= b) return pool[t].v;
+    ll m = l+(r-l)/2;
+    if(b <= m) return prod_impl(pool[t].ch[0],l,m,a,b);
+    if(m <= a) return prod_impl(pool[t].ch[1],m,r,a,b);
+    return op(prod_impl(pool[t].ch[0],l,m,a,b),
+              prod_impl(pool[t].ch[1],m,r,a,b));
   }
-  template<class F>
-  static ll min_left(const Node* t, ll l, ll r, ll b, S& sm, F& f) {
-    if (!t || b <= l) return -1;
-    if (r <= b) {
-      S nxt = op(t->v, sm);
-      if (f(nxt)) {
+  int build(const std::vector<S>& v, ll l, ll r) {
+    if(r-l == 1) return make(v[l]);
+    ll m = l+(r-l)/2;
+    int a = build(v,l,m), b = build(v,m,r);
+    int t = make(op(pool[a].v,pool[b].v));
+    pool[t].ch[0] = a; pool[t].ch[1] = b;
+    return t;
+  }
+  template<bool Right, class G>
+  ll search(int t, ll l, ll r, ll p, S& sm, G& g) const {
+    if(!t || (Right ? r <= p : p <= l)) return -1;
+    if(Right ? p <= l : r <= p) {
+      S nxt = Right ? op(sm,pool[t].v) : op(pool[t].v,sm);
+      if(g(nxt)) {
         sm = std::move(nxt);
         return -1;
       }
-      if (r - l == 1) return r;
+      if(r-l == 1) return Right ? l : r;
     }
-    ll m = l + (r - l) / 2;
-    ll res = min_left(t->right.get(), m, r, b, sm, f);
-    if (res != -1) return res;
-    return min_left(t->left.get(), l, m, b, sm, f);
+    ll m = l+(r-l)/2;
+    if constexpr (Right) {
+      ll res = search<Right>(pool[t].ch[0],l,m,p,sm,g);
+      return res != -1 ? res : search<Right>(pool[t].ch[1],m,r,p,sm,g);
+    } else {
+      ll res = search<Right>(pool[t].ch[1],m,r,p,sm,g);
+      return res != -1 ? res : search<Right>(pool[t].ch[0],l,m,p,sm,g);
+    }
   }
 
 public:
   DynamicSegmentTree() : DynamicSegmentTree(0LL) {}
   explicit DynamicSegmentTree(ll n) : n(n) {
     assert(n >= 0);
+    pool.emplace_back(e());
   }
-  explicit DynamicSegmentTree(const std::vector<S>& v)
-      : n(static_cast<ll>(v.size())), root(build(v, 0, n)) {}
-
+  explicit DynamicSegmentTree(const std::vector<S>& v) : DynamicSegmentTree((ll)v.size()) {
+    if(n) {
+      reserve(v.size()*2-1);
+      root = build(v,0,n);
+    }
+  }
+  ll size() const { return n; }
+  void reserve(size_t cap) { pool.reserve(cap+1); }
   void set(ll p, S x) {
     assert(0 <= p && p < n);
-    set(root, 0, n, p, std::move(x));
+    root = set_impl(root,0,n,p,std::move(x));
   }
   S get(ll p) const {
-    if (p < 0 || n <= p) return e();
-    return prod(p, p + 1);
+    if(p < 0 || n <= p) return e();
+    int t = root;
+    ll l = 0, r = n;
+    while(t && r-l > 1) {
+      ll m = l+(r-l)/2;
+      if(p < m) { t = pool[t].ch[0]; r = m; }
+      else { t = pool[t].ch[1]; l = m; }
+    }
+    return pool[t].v;
   }
   // 範囲外の要素は単位元として扱う
   S prod(ll l, ll r) const {
-    l = std::max(0LL, l);
-    r = std::min(n, r);
-    if (l >= r) return e();
-    return prod(root.get(), 0, n, l, r);
+    l = std::max(0LL,l); r = std::min(n,r);
+    return l < r ? prod_impl(root,0,n,l,r) : e();
   }
-  S all_prod() const {
-    return value(root.get());
-  }
-  template<bool (*f)(S)>
-  ll max_right(ll l) const { return max_right(l, f); }
-  template<class F>
-  ll max_right(ll l, F f) const {
-    assert(f(e()));
-    l = std::clamp(l, 0LL, n);
+  S all_prod() const { return pool[root].v; }
+  template<bool (*g)(S)>
+  ll max_right(ll l) const { return max_right(l,g); }
+  template<class G>
+  ll max_right(ll l, G g) const {
+    assert(g(e()));
+    l = std::clamp(l,0LL,n);
+    if(l == n) return n;
     S sm = e();
-    ll res = max_right(root.get(), 0, n, l, sm, f);
+    ll res = search<true>(root,0,n,l,sm,g);
     return res == -1 ? n : res;
   }
-  template<bool (*f)(S)>
-  ll min_left(ll r) const { return min_left(r, f); }
-  template<class F>
-  ll min_left(ll r, F f) const {
-    assert(f(e()));
-    r = std::clamp(r, 0LL, n);
+  template<bool (*g)(S)>
+  ll min_left(ll r) const { return min_left(r,g); }
+  template<class G>
+  ll min_left(ll r, G g) const {
+    assert(g(e()));
+    r = std::clamp(r,0LL,n);
+    if(r == 0) return 0;
     S sm = e();
-    ll res = min_left(root.get(), 0, n, r, sm, f);
+    ll res = search<false>(root,0,n,r,sm,g);
     return res == -1 ? 0 : res;
   }
 };
