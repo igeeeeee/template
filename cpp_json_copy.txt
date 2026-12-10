@@ -164,12 +164,15 @@
 " ",
 "int main(){",
 "  ios::sync_with_stdio(false);cin.tie(nullptr);",
-"  #ifdef DEBUG",
+"  #if defined(DEBUG) && defined(NAIVE_ONLY)",
+"    naive();",
+"  #elif defined(DEBUG)",
 "    test();",
 "  #else",
 "    solve();",
 "  #endif",
 "}",
+
 		],
 		"description": "template for AtCoder"
 	},
@@ -329,13 +332,14 @@
 " ",
 "int main(){",
 "  ios::sync_with_stdio(false);cin.tie(nullptr);",
-"  #ifdef DEBUG",
+"  #if defined(DEBUG) && defined(NAIVE_ONLY)",
+"    naive();",
+"  #elif defined(DEBUG)",
 "    test();",
 "  #else",
 "    solve();",
 "  #endif",
 "}",
-
 		],
 		"description": "template for CodeForces"
 	},
