@@ -1,0 +1,57 @@
+#作ったもののコンパイルが2秒->1秒程度であまり恩恵がなかった
+#C++
+function _cpp_run () {
+    local mode="$1"
+    local file="$2"
+    local io="${3:-}"
+
+    echo -e "[\e[34mx\e[0m] cppbuild $mode $file -o a.out"
+
+    if ! cppbuild "$mode" "$file" -o a.out; then
+        echo -e "[\e[31m-\e[0m] compile failed"
+        return 1
+    fi
+
+    echo -e "[\e[32m+\e[0m] successful compile"
+
+    if [[ "$io" == "io" ]]; then
+        echo -e "[\e[34mx\e[0m] run ./a.out < in > out"
+        ./a.out < in > out
+    else
+        echo -e "[\e[34mx\e[0m] run ./a.out"
+        ./a.out
+    fi
+}
+
+function runcpp () {
+    _cpp_run run "$1"
+}
+
+function dbgcpp () {
+    _cpp_run debug "$1"
+}
+
+function naivecpp () {
+    _cpp_run naive "$1"
+}
+
+function runcppio () {
+    _cpp_run run "$1" io
+}
+
+function run () {
+    echo -e "a.out"
+    ./a.out
+}
+
+function runio () {
+    echo -e "a.out < in > out"
+    ./a.out < in > out
+}
+
+# for PCH
+function rebuildpch () {
+    cppbuild run --prepare &&
+    cppbuild debug --prepare &&
+    cppbuild naive --prepare
+}
