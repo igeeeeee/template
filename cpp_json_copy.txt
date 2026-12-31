@@ -520,16 +520,13 @@
 	"DFS" : {
 		"prefix": "DFS",
 		"body": [
-			"vector<ll> found(n,0);//n頂点",
-			"auto dfs = [&](auto dfs, ll v)->void {",
-			"  found[v] = 1;",
-			"  //gでグラフを受け取っている",
-			"  for(auto &p:g[v]){",
-			"    if(found[p] == 0){",
-			"      dfs(dfs,p);",
-			"    }",
-			"  }",
-			"};"
+			"auto dfs = [&](auto dfs, ll v,ll par)->void {",
+      "  for(auto &p:g[v]){",
+      "    if(p != par){",
+      "      dfs(dfs,p,v);",
+      "    }",
+      "  }",
+      "};",
 		],
 		"description": "template for DFS"
 	},
