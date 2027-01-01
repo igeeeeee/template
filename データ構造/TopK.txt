@@ -1,0 +1,68 @@
+//verify https://atcoder.jp/contests/awc0235/submissions/81790943
+// 異なる index の上位 K 件を保持する。小さい K 向け。
+// MinK では値 < Inf、MaxK では値 > -Inf を想定する。
+// d[r], i[r] は 0 始まりの順位 r の値と index。外部からの変更は不可。
+template<int K, bool IsMin, long long Inf>
+struct BestK {
+  static_assert(K >= 2 && Inf > 0);
+  using ll = long long;
+  static constexpr ll none = IsMin ? Inf : -Inf;
+
+  std::array<ll, K> d, i;
+  int size = 0;
+
+  BestK() {
+    d.fill(none);
+    i.fill(-1);
+  }
+
+  static bool better(ll x, ll y) {
+    return IsMin ? x < y : x > y;
+  }
+
+  // 同じ index は改善時のみ更新。同値なら既にその値を持つ要素を優先。
+  // 保持内容が変化したら true。O(K)
+  bool insert(ll value, ll idx) {
+    if (!better(value, d[K - 1])) return false;
+
+    int p = 0;
+    while (p < size && i[p] != idx) ++p;
+    if (p < size) {
+      if (!better(value, d[p])) return false;
+    } else if (size < K) {
+      ++size;
+    } else {
+      p = K - 1;  // 新しい index で最下位を置き換える
+    }
+
+    d[p] = value;
+    i[p] = idx;
+    while (p > 0 && better(d[p], d[p - 1])) {
+      std::swap(d[p], d[p - 1]);
+      std::swap(i[p], i[p - 1]);
+      --p;
+    }
+    return true;
+  }
+
+  // idx 以外の最良値。候補がなければ none。O(1)
+  ll get_except(ll idx) const {
+    return i[0] != idx ? d[0] : d[1];
+  }
+
+  // 除外する異なる index が K-1 個以下なら全挿入履歴に対して正確。
+  // M = excluded.size() として O(K * (M + 1))
+  ll get_except(std::initializer_list<ll> excluded) const {
+    for (int p = 0; p < size; ++p) {
+      if (std::find(excluded.begin(), excluded.end(), i[p]) == excluded.end())
+        return d[p];
+    }
+    return none;
+  }
+};
+
+template<int K, long long Inf = (1LL << 60)>
+using MinK = BestK<K, true, Inf>;
+
+template<int K, long long Inf = (1LL << 60)>
+using MaxK = BestK<K, false, Inf>;
